@@ -51,13 +51,26 @@ Een omgeving die iemand anders met mijn stappen opnieuw kan opbouwen. Daarna tes
 <!-- Elke stap heeft dezelfde 5 onderdelen: titel, actie, commando, screenshot, waarom. -->
 
 ### Stap 1: GitHub-repo opzetten (eis 12)
-**Actie:** _Repo met mappen `deploy/`, `docs/`, `docs/ai-provenance/` en `screenshots/`. Alleen werken met branches en pull requests._
-**Commando:**
+**Actie:** Ik heb op GitHub de repo `jobpetersen/mundiveo-infrastructuur` gemaakt (public, licentie AGPL-3.0, met README). Op de branch `feature/mappenstructuur` heb ik de mappen `deploy/` en `docs/ai-provenance/` gemaakt en pull request #1 geopend. Op 9-12-2026 heb ik `Cookbook.md` en `Security-Baseline.md` geüpload. Daarna heb ik `main` beschermd met een ruleset, zodat elke wijziging via een pull request met review gaat.
+**Stappen (webinterface):**
+1. `+` → **New repository** → naam `mundiveo-infrastructuur`, **Add a README file**, licentie AGPL-3.0 → **Create repository**.
+2. **Settings → Collaborators → Add people**: Jan en Luuk toevoegen.
+3. **Settings → Rules → Rulesets → New branch ruleset**: target de default branch (`main`), **Require a pull request before merging** met 1 goedkeuring, **Block force pushes** en **Restrict deletions** aan. Bypass-lijst leeg, dus de regel geldt ook voor mij. Ruleset-naam: `main beschermen`.
+4. Wijzigingen: **Add file → Upload files** → **Create a new branch for this commit and start a pull request** → reviewer kiezen → na goedkeuring **Merge**.
+
+**Hetzelfde met git:**
 ```bash
-git checkout -b feature/naam-van-de-branch
+git clone https://github.com/jobpetersen/mundiveo-infrastructuur.git
+cd mundiveo-infrastructuur
+git checkout -b docs/naam-van-de-wijziging
+git add .
+git commit -m "Korte beschrijving"
+git push -u origin docs/naam-van-de-wijziging
 ```
-**Screenshot:** ![stap 1](screenshots/01-repo.png)
-**Waarom?** _Iemand anders moet mijn werk reviewen. Elke PR krijgt een AI-disclosure._
+**Screenshot:**
+![repo](screenshots/01-repo.png)
+![ruleset](screenshots/01-ruleset.png)
+**Waarom?** Eis 12: iemand anders dan de auteur reviewt elke wijziging. Zo komt er geen fout of geheim ongezien in `main`. Elke PR krijgt een AI-disclosure. De AI-gesprekken komen in `docs/ai-provenance/`.
 
 ### Stap 2: VM maken op Proxmox (eis 1)
 **Actie:** Ik heb op mijn eigen Proxmox-server (versie 9.2.20) een VM gemaakt met de wizard "Create VM". Dit zijn de instellingen:
@@ -242,6 +255,7 @@ gitleaks detect --source .
 |---|---|---|---|
 | Root-schijf is maar 28 GB van de 60 GB | Het installer-scherm en `df -h /` laten 28 GB zien. De installer gebruikt standaard de helft van de LVM-groep. | `sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv` | `df -h /` toont 57 GB, waarvan 48 GB vrij |
 | IP veranderde steeds: .51 in de installer, .52 na de installatie en weer .51 na een herstart | Het IP komt van DHCP en is dus niet vast. | Vast IP in netplan (gateway 10.10.10.1, DNS 192.168.100.1) _(nog doen)_ | `ip a` toont na een herstart hetzelfde IP _(nog controleren)_ |
+| Cookbook en baseline kwamen direct op `main` in plaats van via een pull request | Bij het uploaden koos ik "Commit directly to the main branch". GitHub hield dat niet tegen, dus `main` was niet beschermd. | Ruleset `main beschermen` op `main`: pull request met 1 goedkeuring verplicht, bypass-lijst leeg (9-12-2026) | Direct uploaden naar `main` lukt niet meer _(nog controleren)_ |
 | ISO bleef gekoppeld na de installatie | Ik vergat het CD/DVD-station los te koppelen. | Hardware, CD/DVD Drive, Do not use any media _(nog doen)_ | De Hardware-tab toont geen ISO meer _(nog controleren)_ |
 
 ## 7. Resultaten

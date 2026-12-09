@@ -20,6 +20,7 @@ Alles met _cursief_ moet je nog invullen of controleren. Opmerkingen zoals deze 
 | Versie | Datum | Wie | Wijziging |
 |---|---|---|---|
 | 0.1 | 8-12-2026 | Job Petersen | Eerste opzet: scope, inventarisatie, IST, SOLL en testscenario's |
+| 0.1 | 9-12-2026 | Job Petersen | Verbetering SEC-GIT-01: ruleset `main beschermen` op `main` (pull request met 1 goedkeuring, bypass-lijst leeg). De IST in hoofdstuk 5 blijft de nulmeting van vóór deze verbetering. |
 | 0.2 | _na 22-1-2027_ | | Auditresultaten van de testdagen verwerkt |
 | 1.0 | _na afloop_ | | GAP-analyse, risico's en verbetervoorstellen |
 
@@ -62,7 +63,7 @@ In hoeverre voldoet de Mundiveo-testomgeving aan de beveiligingseisen in dit doc
 | C04 | Containers: front-end, API, FFmpeg-worker | De applicatie zelf | Images in k3s | Jan en Luuk | Gepland | _nog geen_ |
 | C05 | MariaDB | Database voor de API | Pod in k3s | Job | Gepland | _nog geen_ |
 | C06 | MinIO | Objectopslag voor video's | Pod in k3s | Job | Gepland | _nog geen_ |
-| C07 | GitHub-repository | Code, YAML's en documentatie | GitHub (_naam repo_) | Job, Jan en Luuk | Bestaat | _niet gecontroleerd_ |
+| C07 | GitHub-repository | Code, YAML's en documentatie | GitHub `jobpetersen/mundiveo-infrastructuur` (public) | Job, Jan en Luuk | Bestaat | Geen bescherming op `main` |
 
 ## 4. Normenkader
 
@@ -100,7 +101,7 @@ Status voor de testdagen: alles is **Nog niet getest**. Een ingestelde maatregel
 | SEC-DB-01 | C05 | Nog niet gerealiseerd. | De API gebruikt een eigen MariaDB-account met alleen rechten op de eigen database. Root kan alleen lokaal inloggen. Er zijn geen lege of standaardwachtwoorden. | MariaDB-documentatie (accounts en rechten); eis 8 | Nog niet getest |
 | SEC-OBJ-01 | C06 | Nog niet gerealiseerd. | Het standaardaccount `minioadmin` / `minioadmin` werkt niet. De inloggegevens staan in een Secret. | MinIO-documentatie; eis 8 | Nog niet getest |
 | SEC-DATA-01 | C05, C06 | Nog geen gegevens. | Database en objectopslag bevatten alleen testgegevens, geen echte persoonsgegevens. | Eis 10 | Nog niet getest |
-| SEC-GIT-01 | C07 | Repo bestaat. Bescherming van `main` niet gecontroleerd. | Niemand kan direct naar `main` pushen. Elke wijziging gaat via een pull request met review door iemand anders dan de auteur. | Eis 12 | Nog niet getest |
+| SEC-GIT-01 | C07 | `main` is niet beschermd. Bestanden direct uploaden naar `main` lukte zonder pull request of review. (bron: commit "Add files via upload" op `main`, 9-12-2026). Daarna verbeterd, zie wijzigingshistorie. | Niemand kan direct naar `main` pushen. Elke wijziging gaat via een pull request met review door iemand anders dan de auteur. | Eis 12 | Nog niet getest |
 
 ## 6. Auditing
 
