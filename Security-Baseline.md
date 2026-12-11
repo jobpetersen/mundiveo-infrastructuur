@@ -7,7 +7,7 @@ Alles met _cursief_ moet je nog invullen of controleren. Opmerkingen zoals deze 
 
 | | |
 |---|---|
-| Project | Mundiveo infrastructuur (testomgeving met Docker en k3s) |
+| Project | Mundiveo infrastructuur (testomgeving met Docker Compose) |
 | Opdrachtgever | Mundiveo (contactpersoon _invullen_) |
 | Auteur(s) | Job Petersen (IT, infrastructuur), Jan _achternaam_ en Luuk _achternaam_ (developers) |
 | Opleiding | MBO ICT, Gilde Opleidingen |
@@ -20,6 +20,8 @@ Alles met _cursief_ moet je nog invullen of controleren. Opmerkingen zoals deze 
 | Versie | Datum | Wie | Wijziging |
 |---|---|---|---|
 | 0.1 | 8-12-2026 | Job Petersen | Eerste opzet: scope, inventarisatie, IST, SOLL en testscenario's |
+| 0.1 | 9-12-2026 | Job Petersen | Verbetering SEC-GIT-01: ruleset `main beschermen` op `main` (pull request met 1 goedkeuring, bypass-lijst leeg). De IST in hoofdstuk 5 blijft de nulmeting van vóór deze verbetering. |
+| 0.1 | 10-12-2026 | Job Petersen | Kubernetes (k3s) vervangen door Docker Compose. Kubernetes is voor onze groep niet verplicht (afgestemd met de docent). SEC-K8S-01 vervangen door SEC-DCK-01. |
 | 0.2 | _na 22-1-2027_ | | Auditresultaten van de testdagen verwerkt |
 | 1.0 | _na afloop_ | | GAP-analyse, risico's en verbetervoorstellen |
 
@@ -38,7 +40,7 @@ In hoeverre voldoet de Mundiveo-testomgeving aan de beveiligingseisen in dit doc
 - De Proxmox-host zelf en de Proxmox-webinterface.
 - De andere VM's op de Proxmox-server (ID 100, 101 en 102).
 - Het beheer van de FortiGate. De eigenaar laat alleen de regels zien die over deze VM gaan.
-- Het thuisnetwerk en alle andere apparaten daarin.
+- Het labnetwerk op school (10.10.10.0/24) en alle andere apparaten daarin, ook de VM's van andere projecten.
 - Het GitHub-platform zelf. Alleen de instellingen van onze repo vallen binnen scope.
 
 **Toestemming en spelregels**
@@ -56,21 +58,20 @@ In hoeverre voldoet de Mundiveo-testomgeving aan de beveiligingseisen in dit doc
 
 | ID | Component | Functie | Omgeving | Eigenaar | Status | Bestaande maatregelen |
 |---|---|---|---|---|---|---|
-| C01 | VM `mundiveo-k3s` (Ubuntu 26.04.1 LTS) | Host voor Docker en k3s | Proxmox VM 103, IP 10.10.10.51 | Job | Draait | Updates geïnstalleerd, SSH aan, snapshot `mundiveo-1` |
-| C02 | Netwerktoegang naar C01 | Scheiding tussen VM en internet | Netwerk 10.10.10.0/24 achter FortiGate | Job | Draait | Proxmox-firewallvinkje op de netwerkkaart aan |
-| C03 | k3s-cluster met Traefik-ingress | Draait en verbindt alle containers | Op C01 | Job | Gepland | _nog geen_ |
-| C04 | Containers: front-end, API, FFmpeg-worker | De applicatie zelf | Images in k3s | Jan en Luuk | Gepland | _nog geen_ |
-| C05 | MariaDB | Database voor de API | Pod in k3s | Job | Gepland | _nog geen_ |
-| C06 | MinIO | Objectopslag voor video's | Pod in k3s | Job | Gepland | _nog geen_ |
-| C07 | GitHub-repository | Code, YAML's en documentatie | GitHub (_naam repo_) | Job, Jan en Luuk | Bestaat | _niet gecontroleerd_ |
+| C01 | VM `mundiveo-k3s` (Ubuntu 26.04.1 LTS) | Host voor Docker | Proxmox VM 103, IP 10.10.10.51 | Job | Draait | Updates geïnstalleerd, SSH aan, snapshot `mundiveo-1` |
+| C02 | Netwerktoegang naar C01 | Scheiding tussen VM en internet | Labnetwerk op school 10.10.10.0/24 achter FortiGate | Job | Draait | Proxmox-firewallvinkje op de netwerkkaart aan |
+| C03 | Docker Compose met reverse proxy (Traefik) | Start en verbindt alle containers, regelt HTTPS | Op C01 | Job | Gepland | _nog geen_ |
+| C04 | Containers: front-end, API, FFmpeg-worker | De applicatie zelf | Containers in Docker Compose | Jan en Luuk | Gepland | _nog geen_ |
+| C05 | MariaDB | Database voor de API | Container op C01 | Job | Gepland | _nog geen_ |
+| C06 | MinIO | Objectopslag voor video's | Container op C01 | Job | Gepland | _nog geen_ |
+| C07 | GitHub-repository | Code, Docker-bestanden en documentatie | GitHub `jobpetersen/mundiveo-infrastructuur` (public) | Job, Jan en Luuk | Bestaat | Geen bescherming op `main` |
 
 ## 4. Normenkader
 
 | Bron | Versie | Waarvoor | Gebruikt bij |
 |---|---|---|---|
 | CIS Ubuntu Linux 26.04 LTS Benchmark | v1.0.0, Level 1 Server | Linux-instellingen | C01 |
-| CIS Kubernetes Benchmark en de k3s CIS Self Assessment Guide | v2.0 | Kubernetes-instellingen | C03 |
-| CIS Docker Benchmark | v1.8.0, sectie 4 (images en build files) | Containers en Dockerfiles | C04 |
+| CIS Docker Benchmark | v1.8.0 (sectie 2: daemon, sectie 4: images en build files) | Docker en Dockerfiles | C03, C04 |
 | OWASP ASVS | 5.0.0 (V12 Secure Communication, V16 Logging and Error Handling) | Webapplicatie en API | C03, C04 |
 | Documentatie van MariaDB en MinIO | _versie invullen_ | Accounts en rechten | C05, C06 |
 | Technische eisen van de opdrachtgever | eis 1 t/m 14 | Afspraken met de klant | Alle |
@@ -85,22 +86,22 @@ Status voor de testdagen: alles is **Nog niet getest**. Een ingestelde maatregel
 |---|---|---|---|---|---|
 | SEC-LNX-01 | C01 | `PermitRootLogin prohibit-password`: root kan niet met een wachtwoord inloggen, wel met een sleutel. (bron: `sshd -T`, 8-12-2026) | Root kan niet via SSH inloggen (`PermitRootLogin no`). | CIS Ubuntu 26.04 v1.0.0, SSH Server, _nr_ | Nog niet getest |
 | SEC-LNX-02 | C01 | `PasswordAuthentication yes`: inloggen met een wachtwoord via SSH staat aan. Gekozen in de installer. (bron: `sshd -T`, 8-12-2026) | Inloggen via SSH kan alleen met een sleutel (`PasswordAuthentication no`). | CIS Ubuntu 26.04 v1.0.0, SSH Server, _nr_ | Nog niet getest |
-| SEC-LNX-03 | C01 | UFW staat uit (`Status: inactive`). Er is geen firewall actief op de VM zelf. (bron: `ufw status`, 8-12-2026) | UFW is actief en blokkeert inkomend verkeer standaard. Alleen 22 (vanaf 10.10.10.0/24), 80 en 443 staan open. 6443 alleen vanaf het beheer-IP. | CIS Ubuntu 26.04 v1.0.0, Host Based Firewall, _nr_ | Nog niet getest |
+| SEC-LNX-03 | C01 | UFW staat uit (`Status: inactive`). Er is geen firewall actief op de VM zelf. (bron: `ufw status`, 8-12-2026) | UFW is actief en blokkeert inkomend verkeer standaard. Alleen 22 (vanaf 10.10.10.0/24 en Tailscale), 80 en 443 staan open. | CIS Ubuntu 26.04 v1.0.0, Host Based Firewall, _nr_ | Nog niet getest |
 | SEC-LNX-04 | C01 | Alle updates geïnstalleerd op 8-12-2026 (51 pakketten). Automatische updates staan aan: `Update-Package-Lists "1"` en `Unattended-Upgrade "1"`. De timer `apt-daily-upgrade.timer` draait elke dag (laatst 8-12, volgende 9-12). (bron: `/etc/apt/apt.conf.d/20auto-upgrades` en `systemctl list-timers`, 8-12-2026) | Er staan geen beveiligingsupdates open. `unattended-upgrades` is actief. | CIS Ubuntu 26.04 v1.0.0, _nr_ | Nog niet getest |
 | SEC-LNX-05 | C01 | Niet gecontroleerd. | Een mislukte SSH-aanmelding staat in de log met tijd, gebruikersnaam en IP. | CIS Ubuntu 26.04 v1.0.0, Logging, _nr_ | Nog niet getest |
-| SEC-NET-01 | C01, C02 | FortiGate: geen VIP's (port forwards). Er is maar één policy: van `port1` (LAN) naar `wan1`, uitgaand, met NAT. Geen policy die verkeer van internet naar binnen toelaat. (bron: `show firewall vip` en `show firewall policy`, 8-12-2026). Beheer van de FortiGate via `wan1`: alleen `ping` toegestaan, geen `http` of `https`. (bron: `show system interface wan1`, 8-12-2026). Modem vóór de FortiGate: nog niet gecontroleerd. Een eerste scan op het publieke IP kwam van binnen het thuisnetwerk en telt daarom niet als test van buitenaf. Daarin stonden 80 en 443 open, waarschijnlijk door het modem. _Test van buitenaf: nog doen._ | Er is geen port forward of VIP naar 10.10.10.51. Geen enkele poort van de VM is bereikbaar vanaf internet. | Eis 10 opdrachtgever | Nog niet getest |
-| SEC-NET-02 | C03, C05, C06 | Nog niet gerealiseerd. | MariaDB (3306) en MinIO (9000, 9001) hebben alleen een ClusterIP-service. Vanaf buiten het cluster zijn deze poorten dicht. | Eis 4; CIS Kubernetes v2.0, sectie 5, _nr_ | Nog niet getest |
-| SEC-WEB-01 | C03 | Nog niet gerealiseerd. Plan: Traefik met een zelfgemaakt certificaat. | Front-end en `/api` zijn alleen bereikbaar via HTTPS (TLS 1.2 of hoger). HTTP stuurt door naar HTTPS. | Eis 5; OWASP ASVS 5.0.0, V12.2 | Nog niet getest |
+| SEC-NET-01 | C01, C02 | FortiGate: geen VIP's (port forwards). Er is maar één policy: van `port1` (LAN) naar `wan1`, uitgaand, met NAT. Geen policy die verkeer van internet naar binnen toelaat. (bron: `show firewall vip` en `show firewall policy`, 8-12-2026). Beheer van de FortiGate via `wan1`: alleen `ping` toegestaan, geen `http` of `https`. (bron: `show system interface wan1`, 8-12-2026). Modem vóór de FortiGate: nog niet gecontroleerd. Een eerste scan op het publieke IP kwam van binnen het labnetwerk en telt daarom niet als test van buitenaf. Daarin stonden 80 en 443 open, waarschijnlijk door het modem. _Test van buitenaf: nog doen._ | Er is geen port forward of VIP naar 10.10.10.51. Geen enkele poort van de VM is bereikbaar vanaf internet. | Eis 10 opdrachtgever | Nog niet getest |
+| SEC-NET-02 | C03, C05, C06 | Nog niet gerealiseerd. | MariaDB (3306) en MinIO (9000, 9001) zitten alleen in het interne Docker-netwerk. Hun poorten worden niet naar de VM gepubliceerd, dus van buiten de VM zijn ze dicht. Let op: Docker zet gepubliceerde poorten langs UFW heen, daarom publiceren we alleen 80 en 443. | Eis 4; CIS Docker v1.8.0, _nr_ | Nog niet getest |
+| SEC-WEB-01 | C03 | Nog niet gerealiseerd. Plan: Traefik als reverse proxy met een zelfgemaakt certificaat. | Front-end en `/api` zijn alleen bereikbaar via HTTPS (TLS 1.2 of hoger). HTTP stuurt door naar HTTPS. | Eis 5; OWASP ASVS 5.0.0, V12.2 | Nog niet getest |
 | SEC-WEB-02 | C04 | Onbekend. De applicatie is nog niet opgeleverd. | Foutmeldingen tonen geen stacktraces, interne paden of softwareversies. | OWASP ASVS 5.0.0, V16 | Nog niet getest |
-| SEC-CNT-01 | C04 | Nog niet gerealiseerd. | Alle containers draaien als gebruiker die niet root is (uid niet 0). `runAsNonRoot: true` staat in de YAML. | Eis 2; CIS Docker v1.8.0, sectie 4, _nr_ | Nog niet getest |
+| SEC-CNT-01 | C04 | Nog niet gerealiseerd. | Alle containers draaien als gebruiker die niet root is (uid niet 0). In de Dockerfile staat een `USER` die niet root is. | Eis 2; CIS Docker v1.8.0, sectie 4, _nr_ | Nog niet getest |
 | SEC-CNT-02 | C04 | Nog niet gerealiseerd. | De images hebben geen kwetsbaarheden met ernst CRITICAL. HIGH is uitgelegd met een reden. | Eis 2; CIS Docker v1.8.0, sectie 4, _nr_ | Nog niet getest |
-| SEC-CNT-03 | C04, C07 | Repo bestaat, maar is niet gescand. Images zijn nog niet gebouwd. | Geen wachtwoorden, sleutels of tokens in de repo of de images. Elke image heeft een `.dockerignore`. Geheimen staan alleen in Kubernetes Secrets. | Eis 2 en 8; CIS Docker v1.8.0, sectie 4, _nr_ | Nog niet getest |
-| SEC-CNT-04 | C04 | Nog niet gerealiseerd. | De FFmpeg-Job heeft limieten voor CPU en geheugen (`resources.limits`). | Eis 7 | Nog niet getest |
-| SEC-K8S-01 | C03 | Nog niet gerealiseerd. | De kubeconfig-bestanden van k3s hebben rechten 600 en eigenaar root. | k3s CIS 2.0 Self Assessment Guide, sectie 1.1, _nr_ | Nog niet getest |
+| SEC-CNT-03 | C04, C07 | Repo bestaat, maar is niet gescand. Images zijn nog niet gebouwd. | Geen wachtwoorden, sleutels of tokens in de repo of de images. Elke image heeft een `.dockerignore`. Geheimen staan in een `.env`-bestand dat niet in Git staat. | Eis 2 en 8; CIS Docker v1.8.0, sectie 4, _nr_ | Nog niet getest |
+| SEC-CNT-04 | C04 | Nog niet gerealiseerd. | De FFmpeg-container heeft limieten voor CPU en geheugen (`cpus` en `mem_limit` in `docker-compose.yml`). | Eis 7 | Nog niet getest |
+| SEC-DCK-01 | C03 | Nog niet gerealiseerd. | De Docker-daemon is niet via het netwerk (TCP) bereikbaar. Alleen de beheerder zit in de groep `docker`. | CIS Docker v1.8.0, sectie 2, _nr_ | Nog niet getest |
 | SEC-DB-01 | C05 | Nog niet gerealiseerd. | De API gebruikt een eigen MariaDB-account met alleen rechten op de eigen database. Root kan alleen lokaal inloggen. Er zijn geen lege of standaardwachtwoorden. | MariaDB-documentatie (accounts en rechten); eis 8 | Nog niet getest |
-| SEC-OBJ-01 | C06 | Nog niet gerealiseerd. | Het standaardaccount `minioadmin` / `minioadmin` werkt niet. De inloggegevens staan in een Secret. | MinIO-documentatie; eis 8 | Nog niet getest |
+| SEC-OBJ-01 | C06 | Nog niet gerealiseerd. | Het standaardaccount `minioadmin` / `minioadmin` werkt niet. De inloggegevens staan in het `.env`-bestand. | MinIO-documentatie; eis 8 | Nog niet getest |
 | SEC-DATA-01 | C05, C06 | Nog geen gegevens. | Database en objectopslag bevatten alleen testgegevens, geen echte persoonsgegevens. | Eis 10 | Nog niet getest |
-| SEC-GIT-01 | C07 | Repo bestaat. Bescherming van `main` niet gecontroleerd. | Niemand kan direct naar `main` pushen. Elke wijziging gaat via een pull request met review door iemand anders dan de auteur. | Eis 12 | Nog niet getest |
+| SEC-GIT-01 | C07 | `main` is niet beschermd. Bestanden direct uploaden naar `main` lukte zonder pull request of review. (bron: commit "Add files via upload" op `main`, 9-12-2026). Daarna verbeterd, zie wijzigingshistorie. | Niemand kan direct naar `main` pushen. Elke wijziging gaat via een pull request met review door iemand anders dan de auteur. | Eis 12 | Nog niet getest |
 
 ## 6. Auditing
 
@@ -115,17 +116,17 @@ Uitvoering: **T** = de testende groep voert de test zelf uit. **E** = de eigenaa
 | TS-LNX-03 / SEC-LNX-03 | Welke poorten staan open op de VM? | Nmap: laat open poorten en diensten zien van buitenaf. UFW-status laat de regels zien. | `nmap -sV -p- 10.10.10.51` vanaf een andere machine in het netwerk, en `sudo ufw status verbose` | Alleen 22, 80 en 443 open. UFW `active`, inkomend `deny`. | T + E |
 | TS-LNX-04 / SEC-LNX-04 | Staan er beveiligingsupdates open? | apt en systemctl: zitten standaard in Ubuntu. De service alleen zegt niet genoeg, daarom ook de instelling en de timer. | `apt list --upgradable`, `cat /etc/apt/apt.conf.d/20auto-upgrades` en `systemctl list-timers apt-daily-upgrade.timer` | Geen beveiligingsupdates open. `APT::Periodic::Unattended-Upgrade "1";`. De timer staat gepland. | E |
 | TS-LNX-05 / SEC-LNX-05 | Wordt een mislukte SSH-aanmelding gelogd? | journalctl: leest de systeemlog van SSH. | Eén keer inloggen met de niet-bestaande gebruiker `test`, daarna `sudo journalctl -u ssh --since "10 min ago"` | Een regel met gebruiker `test`, het IP van de tester en de tijd. | T + E |
-| TS-NET-01 / SEC-NET-01 | Is de VM vanaf internet bereikbaar? | FortiGate-configuratie: laat alle port forwards zien. Nmap vanaf een extern netwerk: test het gedrag. | Eigenaar toont de lijst met VIP's en port forwards. Scan van het publieke IP op 22, 80, 443 en 6443 vanaf een mobiele hotspot (alleen met toestemming eigenaar). | Geen regel naar 10.10.10.51. Alle poorten `closed` of `filtered`. | E + T |
-| TS-NET-02 / SEC-NET-02 | Zijn MariaDB en MinIO vanaf buiten het cluster bereikbaar? | kubectl: laat het type service zien. Nmap: test of de poort echt dicht is. | `kubectl get svc -A` en `nmap -p 3306,9000,9001 10.10.10.51` | Type `ClusterIP`. Poorten `closed` of `filtered`. | E + T |
+| TS-NET-01 / SEC-NET-01 | Is de VM vanaf internet bereikbaar? | FortiGate-configuratie: laat alle port forwards zien. Nmap vanaf een extern netwerk: test het gedrag. | Eigenaar toont de lijst met VIP's en port forwards. Scan van het publieke IP op 22, 80 en 443 vanaf een mobiele hotspot (alleen met toestemming eigenaar). | Geen regel naar 10.10.10.51. Alle poorten `closed` of `filtered`. | E + T |
+| TS-NET-02 / SEC-NET-02 | Zijn MariaDB en MinIO vanaf buiten de VM bereikbaar? | docker: laat zien welke poorten gepubliceerd zijn. Nmap: test of de poort echt dicht is. | `docker ps --format '{{.Names}} {{.Ports}}'` en `nmap -p 3306,9000,9001 10.10.10.51` | Geen gepubliceerde poorten voor MariaDB en MinIO. Poorten `closed` of `filtered`. | E + T |
 | TS-WEB-01 / SEC-WEB-01 | Gaat al het verkeer naar front-end en `/api` via HTTPS? | curl: laat de redirect zien. testssl.sh: laat de TLS-versies zien. | `curl -I http://mundiveo.local` en `curl -I http://mundiveo.local/api`, daarna `testssl.sh https://mundiveo.local` | Statuscode 301 of 308 naar `https://`. Alleen TLS 1.2 en 1.3. Het zelfgemaakte certificaat is toegestaan (eis 5). | T |
 | TS-WEB-02 / SEC-WEB-02 | Lekken foutmeldingen technische details? | OWASP ZAP: scant passief op informatielekken. Open-source alternatief voor Burp Suite. | ZAP baseline scan op `https://mundiveo.local`. Daarna handmatig `https://mundiveo.local/api/bestaatniet` openen. | Geen stacktraces, geen interne paden, geen versienummers in de headers. | T |
-| TS-CNT-01 / SEC-CNT-01 | Draaien de containers als root? | kubectl: laat de echte gebruiker in de container en de YAML-instelling zien. | `kubectl exec <pod> -- id` per pod, en `kubectl get pod <pod> -o jsonpath='{.spec.securityContext}'` | uid niet 0. `runAsNonRoot: true`. | E |
+| TS-CNT-01 / SEC-CNT-01 | Draaien de containers als root? | docker: laat de echte gebruiker in de container en de instelling van de image zien. | `docker exec <container> id` per container, en `docker inspect --format '{{.Config.User}}' <container>` | uid niet 0. `User` is ingevuld. | E |
 | TS-CNT-02 / SEC-CNT-02 | Hebben de images bekende kritieke kwetsbaarheden? | Trivy: scant images op bekende CVE's. Open source en snel. | `trivy image --severity HIGH,CRITICAL <image>` per image | 0 keer CRITICAL. HIGH staat met reden in de baseline. | T of E |
 | TS-CNT-03 / SEC-CNT-03 | Staan er geheimen in de repo of de images? | Gitleaks: scant de repo inclusief oude commits. Trivy: scant images op geheimen. | `gitleaks git -v` in de repo-map, `trivy image --scanners secret <image>` en `ls -a` per Dockerfile-map | Geen geheimen gevonden. Elke map heeft een `.dockerignore`. | T |
-| TS-CNT-04 / SEC-CNT-04 | Heeft de FFmpeg-Job limieten? | kubectl: leest de echte instelling uit het cluster. | `kubectl get job <naam> -o jsonpath='{.spec.template.spec.containers[*].resources}'` | `limits` voor `cpu` en `memory` ingevuld. | E |
-| TS-K8S-01 / SEC-K8S-01 | Wie kan het kubeconfig-bestand lezen? | stat: laat rechten en eigenaar van een bestand zien. | `sudo stat -c '%a %U:%G' /etc/rancher/k3s/k3s.yaml /var/lib/rancher/k3s/server/cred/admin.kubeconfig` | Beide `600 root:root`. | E |
+| TS-CNT-04 / SEC-CNT-04 | Heeft de FFmpeg-container limieten? | docker: leest de echte instelling van de container. | `docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' <ffmpeg-container>` | Beide waarden groter dan 0. | E |
+| TS-DCK-01 / SEC-DCK-01 | Is de Docker-daemon van buiten bereikbaar, en wie mag Docker gebruiken? | ss en getent: laten open poorten en groepsleden zien. | `sudo ss -tlnp \| grep -E '2375\|2376'` en `getent group docker` | Geen uitvoer bij `ss`. Alleen de beheerder in de groep `docker`. | E |
 | TS-DB-01 / SEC-DB-01 | Heeft het API-account te veel rechten? Kan root van buiten inloggen? | MariaDB-client: laat accounts en rechten zien. | Als API-gebruiker: `SHOW GRANTS FOR CURRENT_USER;`. Als beheerder: `SELECT user, host FROM mysql.user;` | API-account heeft alleen rechten op de eigen database. Root alleen op `localhost`. | E |
-| TS-OBJ-01 / SEC-OBJ-01 | Werkt het standaardaccount van MinIO nog? | MinIO Client (mc): probeert in te loggen zoals een aanvaller zou doen. | Vanaf een pod: `mc alias set test http://minio:9000 minioadmin minioadmin` en `mc ls test` | Toegang geweigerd. | E + T |
+| TS-OBJ-01 / SEC-OBJ-01 | Werkt het standaardaccount van MinIO nog? | MinIO Client (mc): probeert in te loggen zoals een aanvaller zou doen. | Vanuit een container in hetzelfde Docker-netwerk: `mc alias set test http://minio:9000 minioadmin minioadmin` en `mc ls test` | Toegang geweigerd. | E + T |
 | TS-DATA-01 / SEC-DATA-01 | Staan er echte persoonsgegevens in de omgeving? | MariaDB-client en mc: steekproef in database en opslag. | Eigenaar toont 10 willekeurige records en de lijst met bestanden in de buckets. | Alleen herkenbare testgegevens. | E |
 | TS-GIT-01 / SEC-GIT-01 | Kan iemand direct naar `main` pushen? | GitHub-instellingen en git: tonen de regel én het gedrag. | Screenshot van de branch protection of ruleset. Daarna een testcommit direct naar `main` pushen. | De push wordt geweigerd. | E |
 
@@ -140,7 +141,7 @@ Uitvoering: **T** = de testende groep voert de test zelf uit. **E** = de eigenaa
 | OWASP ZAP | Apache-2.0 | TS-WEB-02 |
 | Trivy | Apache-2.0 | TS-CNT-02, TS-CNT-03 |
 | Gitleaks | MIT | TS-CNT-03 |
-| kubectl | Apache-2.0 | TS-NET-02, TS-CNT-01, TS-CNT-04 |
+| Docker CLI | Apache-2.0 | TS-NET-02, TS-CNT-01, TS-CNT-04 |
 | MariaDB-client | GPL-2.0 | TS-DB-01, TS-DATA-01 |
 | MinIO Client (mc) | AGPL-3.0 | TS-OBJ-01, TS-DATA-01 |
 
@@ -167,7 +168,7 @@ Uitvoering: **T** = de testende groep voert de test zelf uit. **E** = de eigenaa
 | TS-CNT-02 | | | | | Nog niet getest |
 | TS-CNT-03 | | | | | Nog niet getest |
 | TS-CNT-04 | | | | | Nog niet getest |
-| TS-K8S-01 | | | | | Nog niet getest |
+| TS-DCK-01 | | | | | Nog niet getest |
 | TS-DB-01 | | | | | Nog niet getest |
 | TS-OBJ-01 | | | | | Nog niet getest |
 | TS-DATA-01 | | | | | Nog niet getest |
